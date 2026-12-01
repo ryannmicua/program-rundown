@@ -17,6 +17,15 @@ export function readParts(db: DatabaseSync, programId: number) {
   }), footer: db.prepare('SELECT id, title FROM footer_roles WHERE program_id = ? ORDER BY position').all(programId) as FooterRole[] };
 }
 
+export function writeParts(db: DatabaseSync, programId: number, parts: DirectPart[], footer: FooterRole[]) {
+  db.prepare('DELETE FROM parts WHERE program_id = ?').run(programId);
+  db.prepare('DELETE FROM footer_roles WHERE program_id = ?').run(programId);
+  const insertFooter = db.prepare('INSERT INTO footer_roles (program_id, id, title, position) VALUES (?, ?, ?, ?)');
+  footer.forEach((role, index) => insertFooter.run(programId, role.id, role.title, index));
+  const insertPart = db.prepare('INSERT INTO parts (program_id, id, target_id, target_kind, kind, value, role, name, extra_info, intentionally_not_listed, position, participant_id, reference_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  parts.forEach((part, index) => insertPart.run(programId, part.id, part.targetId, part.targetKind, part.kind, part.value, part.role, part.name, part.extraInfo, part.intentionallyNotListed ? 1 : 0, index, part.kind === 'reference' ? part.participantId ?? null : null, part.kind === 'reference' ? part.referenceMode ?? null : null));
+}
+
 export function readPublicParts(db: DatabaseSync, programId: number) {
   const { parts, footer } = readParts(db, programId);
   return { parts: parts.map(({ intentionallyNotListed, ...part }) => part), footer };
@@ -38,13 +47,7 @@ export function partsRoutes(db: DatabaseSync, coordinator: RequestHandler) {
       if (participantIds.some(id => !db.prepare(`SELECT 1 FROM participants WHERE id = ? AND ${participantAccessSql()}`).get(Number(id), res.locals.user.id, res.locals.user.id, res.locals.user.id))) { db.exec('ROLLBACK'); return res.status(400).json({ error: 'Choose a Participant you can manage.' }); }
       const result = db.prepare(`UPDATE programs SET version = version + 1 WHERE id = ? AND ${programAccessSql()} AND version = ?`).run(program.id, res.locals.user.id, res.locals.user.id, req.body.version);
       if (!result.changes) { db.exec('ROLLBACK'); return res.status(409).json({ error: 'This Program changed. Your Parts are kept. Reload the saved Program, then review and reapply them.' }); }
-      db.prepare('DELETE FROM parts WHERE program_id = ?').run(program.id);
-      db.prepare('DELETE FROM footer_roles WHERE program_id = ?').run(program.id);
-      const footer = req.body.footer as FooterRole[];
-      const insertFooter = db.prepare('INSERT INTO footer_roles (program_id, id, title, position) VALUES (?, ?, ?, ?)');
-      footer.forEach((role, index) => insertFooter.run(program.id, role.id, role.title, index));
-      const insertPart = db.prepare('INSERT INTO parts (program_id, id, target_id, target_kind, kind, value, role, name, extra_info, intentionally_not_listed, position, participant_id, reference_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-      (req.body.parts as DirectPart[]).forEach((part, index) => insertPart.run(program.id, part.id, part.targetId, part.targetKind, part.kind, part.value, part.role, part.name, part.extraInfo, part.intentionallyNotListed ? 1 : 0, index, part.kind === 'reference' ? part.participantId ?? null : null, part.kind === 'reference' ? part.referenceMode ?? null : null));
+      writeParts(db, program.id, req.body.parts as DirectPart[], req.body.footer as FooterRole[]);
       db.exec('COMMIT');
     } catch (error) { db.exec('ROLLBACK'); throw error; }
     res.json({ ...readParts(db, program.id), version: program.version + 1 });

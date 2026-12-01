@@ -16,25 +16,25 @@ test('coordinator manages parallel direct Parts and Footer roles in the shared r
     await section.getByRole('button', { name: 'Add Item' }).click();
     await page.getByLabel('Item label').fill('Opening Song');
     await page.getByLabel('Detail (optional)').fill('Amazing Grace, Hymn #321');
-    await page.getByRole('button', { name: 'Save rundown' }).click();
-    await expect(page.getByRole('status')).toHaveText('Rundown saved.');
 
-    const song = page.getByRole('region', { name: 'Participants for Opening Song' });
-    await song.getByRole('button', { name: 'Add participant' }).click();
+    const song = page.getByRole('group', { name: 'Item: Opening Song' });
+    await song.getByRole('button', { name: 'Add a Part to Opening Song' }).click();
     await song.getByLabel('Participant form').selectOption('structured');
     await song.getByLabel('Role').fill('Song Leader');
     await song.getByLabel('Participant name').fill('Alex Placeholder');
-    await song.getByRole('button', { name: 'Add participant' }).click();
-    const ticks = song.getByLabel('Intentionally not listed');
-    await ticks.nth(1).check();
+    await song.getByRole('button', { name: 'Add a Part to Opening Song' }).click();
+    await song.getByLabel('Intentionally not listed').nth(1).check();
+    // The Part appears beside its Item without opening anything.
+    await expect(page.getByRole('list', { name: 'Parts for Opening Song' }).getByRole('listitem')).toHaveText(['Alex Placeholder', 'Unnamed Part']);
 
     await page.getByRole('button', { name: 'Add Footer role' }).click();
     await page.getByLabel('Footer role title').fill('Pianist');
-    const footer = page.getByRole('region', { name: 'Parts and Footer editor' }).getByRole('region', { name: 'Footer standing roles' }).locator('.part-target');
+    const footer = page.getByRole('group', { name: 'Footer: Pianist' });
     await footer.getByLabel('Participant form').first().selectOption('text');
     await footer.getByLabel('Participant text').fill('Jamie Placeholder');
-    await page.getByRole('button', { name: 'Save Parts and Footer' }).click();
-    await expect(page.getByRole('region', { name: 'Parts and Footer editor' }).getByRole('status').filter({ hasText: 'Parts and Footer saved.' })).toContainText('Parts and Footer saved.');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Program saved.' })).toBeVisible();
+    await page.getByRole('button', { name: 'Preview', exact: true }).click();
 
     const listing = page.getByRole('article');
     await expect(listing.getByText('Opening Song', { exact: true })).toBeVisible();

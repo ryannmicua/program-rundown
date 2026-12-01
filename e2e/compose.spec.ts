@@ -11,7 +11,8 @@ test('composes and reorders Sections and Items with pointer and keyboard control
     await page.getByRole('link', { name: 'New Program' }).click();
     await page.getByLabel('Title', { exact: true }).fill('Community Gathering');
     await page.getByRole('button', { name: 'Save Draft', exact: true }).click();
-    const editor = page.getByRole('region', { name: 'Rundown editor' });
+    const editor = page.getByRole('region', { name: 'Program editor' });
+    const labels = () => editor.locator('.row-label').allTextContents();
     await expect(editor.getByText('No Sections yet.', { exact: false })).toBeVisible();
     await editor.getByRole('button', { name: 'Add top-level Section', exact: true }).click();
     let opening = editor.getByRole('region', { name: 'Section 1: Unheaded', exact: true });
@@ -34,33 +35,36 @@ test('composes and reorders Sections and Items with pointer and keyboard control
     await closing.getByRole('button', { name: 'Add Item', exact: true }).click();
     await closing.getByLabel('Item label').fill('Closing Remarks');
     await editor.getByRole('button', { name: 'Move Unheaded Section up', exact: true }).click();
-    await editor.getByRole('button', { name: 'Save rundown', exact: true }).click();
-    await expect(editor.getByRole('status')).toHaveText('Rundown saved.');
+    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(editor.getByRole('status')).toHaveText('Program saved.');
     await page.reload();
-    closing = editor.getByRole('region', { name: 'Section 1: Unheaded', exact: true });
-    await expect(closing.getByLabel('Item label')).toHaveValue('Closing Remarks');
-    opening = editor.getByRole('region', { name: 'Section 2: Call to Worship', exact: true });
-    await expect(opening.getByLabel('Item label').nth(0)).toHaveValue('Prayer');
-    await expect(opening.getByLabel('Item label').nth(1)).toHaveValue('*Introit');
-    await expect(opening.getByRole('group', { name: 'Item: *Introit', exact: true }).getByLabel('End time (optional)')).toHaveValue('09:10');
-    await expect(opening.getByLabel('Start time (optional)').first()).toHaveValue('09:00');
-    const preview = editor.getByRole('region', { name: 'Rundown preview' });
-    await expect(preview.getByRole('listitem')).toHaveCount(3);
+    // Reopened rows rest closed: the order shows on the rows themselves.
+    expect(await labels()).toEqual(['Unheaded Section', 'Closing Remarks', 'Call to Worship', 'Prayer', '*Introit']);
+    await editor.getByRole('button', { name: 'Edit *Introit', exact: true }).click();
+    await expect(editor.getByRole('group', { name: 'Item: *Introit', exact: true }).getByLabel('End time (optional)')).toHaveValue('09:10');
+    await expect(editor.getByRole('group', { name: 'Item: *Introit', exact: true }).getByLabel('Detail (optional)')).toHaveValue(/second line in the same Item/);
+    await editor.getByRole('button', { name: 'Edit Call to Worship', exact: true }).click();
+    await expect(editor.getByRole('region', { name: 'Section 2: Call to Worship', exact: true }).getByLabel('Start time (optional)').first()).toHaveValue('09:00');
+    await editor.getByRole('button', { name: 'Preview', exact: true }).click();
+    await expect(editor.getByRole('region', { name: 'Rundown preview' }).getByRole('listitem')).toHaveCount(3);
+    await editor.getByRole('button', { name: 'Edit', exact: true }).click();
     for (const width of [1280, 768, 390]) {
       await page.setViewportSize({ width, height: 844 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await editor.screenshot({ path: testInfo.outputPath(`compose-${width}.png`) });
     }
-    await closing.getByRole('button', { name: 'Remove Item', exact: true }).click();
-    await editor.getByRole('button', { name: 'Save rundown', exact: true }).click();
-    await expect(editor.getByRole('status')).toHaveText('Rundown saved.');
+    await editor.getByRole('button', { name: 'Edit Closing Remarks', exact: true }).click();
+    await editor.getByRole('group', { name: 'Item: Closing Remarks', exact: true }).getByRole('button', { name: 'Remove Item', exact: true }).click();
+    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(editor.getByRole('status')).toHaveText('Program saved.');
     await page.reload();
-    await expect(editor.getByRole('region', { name: 'Section 1: Unheaded', exact: true }).getByLabel('Item label')).toHaveCount(0);
+    expect(await labels()).toEqual(['Unheaded Section', 'Call to Worship', 'Prayer', '*Introit']);
+    await editor.getByRole('button', { name: 'Edit Call to Worship', exact: true }).click();
     await editor.getByRole('region', { name: 'Section 2: Call to Worship', exact: true }).getByRole('button', { name: 'Remove Section and its contents', exact: true }).click();
-    await editor.getByRole('button', { name: 'Save rundown', exact: true }).click();
-    await expect(editor.getByRole('status')).toHaveText('Rundown saved.');
+    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(editor.getByRole('status')).toHaveText('Program saved.');
     await page.reload();
-    await expect(editor.getByLabel('Section heading (optional)')).toHaveCount(1);
+    expect(await labels()).toEqual(['Unheaded Section']);
     expect(errors).toEqual([]);
   } finally { await app.close(); }
 });

@@ -19,40 +19,40 @@ test('coordinator creates, reopens and safely edits standalone Drafts at desktop
       await page.getByRole('button', { name: 'Save Draft' }).click();
       await expect(page).toHaveURL(/\/programs\/\d+$/);
       const draftUrl = page.url();
-      await expect(page.getByRole('heading', { name: `Gathering ${width}` })).toBeVisible();
-      await expect(page.getByText('No date', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('Title', { exact: true })).toHaveValue(`Gathering ${width}`);
+      await expect(page.getByLabel('Date', { exact: true })).toHaveValue('');
       for (const [start, end] of [['09:00', ''], ['', '12:00'], ['09:00', '12:00'], ['', '']]) {
         await page.getByLabel('Start time', { exact: true }).fill(start);
         await page.getByLabel('End time', { exact: true }).fill(end);
-        await page.getByRole('button', { name: 'Save Draft' }).click();
-        await expect(page.getByRole('status')).toHaveText('Draft saved.');
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect(page.getByRole('status')).toHaveText('Program saved.');
         await page.reload();
         await expect(page.getByLabel('Start time', { exact: true })).toHaveValue(start);
         await expect(page.getByLabel('End time', { exact: true })).toHaveValue(end);
       }
       await page.getByLabel('Title', { exact: true }).fill('  ');
-      await page.getByRole('button', { name: 'Save Draft' }).click();
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(page.getByRole('alert')).toContainText('Check the Header fields');
       await expect(page.getByText('Enter a title between 1 and 200 characters.')).toBeVisible();
       await page.getByLabel('Title', { exact: true }).fill(`Gathering ${width}`);
-      await page.getByRole('button', { name: 'Save Draft' }).click();
-      await expect(page.getByRole('status')).toHaveText('Draft saved.');
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.getByRole('status')).toHaveText('Program saved.');
 
       const other = await page.context().newPage();
       try {
         await other.goto(draftUrl);
         await other.getByLabel('Title', { exact: true }).fill('Saved in another tab');
-        await other.getByRole('button', { name: 'Save Draft' }).click();
-        await expect(other.getByRole('status')).toHaveText('Draft saved.');
+        await other.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect(other.getByRole('status')).toHaveText('Program saved.');
         await page.getByLabel('Title', { exact: true }).fill(`Kept entries ${width}`);
-        await page.getByRole('button', { name: 'Save Draft' }).click();
-        await expect(page.getByRole('alert')).toContainText('This Draft changed');
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect(page.getByRole('alert')).toContainText('This Program changed');
         await expect(page.getByLabel('Title', { exact: true })).toHaveValue(`Kept entries ${width}`);
-        await page.getByRole('button', { name: 'Reload saved Draft' }).click();
+        await page.getByRole('button', { name: 'Reload saved Program' }).click();
         await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Saved in another tab');
         await page.getByRole('button', { name: 'Reapply my entries' }).click();
-        await page.getByRole('button', { name: 'Save Draft' }).click();
-        await expect(page.getByRole('status')).toHaveText('Draft saved.');
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect(page.getByRole('status')).toHaveText('Program saved.');
       } finally { await other.close(); }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`draft-${width}.png`), fullPage: true });

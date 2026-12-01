@@ -12,14 +12,14 @@ test('coordinator publishes a Program that readers can share and print on narrow
     await page.getByLabel('Start time', { exact: true }).fill('09:00');
     await page.getByLabel('End time', { exact: true }).fill('12:00');
     await page.getByRole('button', { name: 'Save Draft' }).click();
-    await expect(page.getByRole('heading', { name: 'Community Program' })).toBeVisible();
+    await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Community Program');
     await page.getByRole('button', { name: 'Add top-level Section', exact: true }).click();
     await page.getByLabel('Section heading (optional)').fill('Welcome');
     await page.getByRole('button', { name: 'Add Item' }).click();
     await page.getByLabel('Item label').fill('Opening Remarks');
     await page.getByLabel('Detail (optional)').fill('Gather together.');
-    await page.getByRole('button', { name: 'Save rundown' }).click();
-    await expect(page.getByRole('status')).toHaveText('Rundown saved.');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('status')).toHaveText('Program saved.');
     const draftId = /\/programs\/(\d+)$/.exec(page.url())![1];
     expect((await page.request.get(`${app.origin}/api/public/programs/${draftId}`)).status()).toBe(404);
     await page.getByRole('button', { name: 'Publish Program' }).click();

@@ -16,7 +16,8 @@ test('moves a shared Participant between Sabbath Programs and keeps occupied des
     await page.goto(`${app.origin}/signin`);
     await page.getByRole('link', { name: 'Sign in', exact: true }).click();
     await page.goto(`${app.origin}/programs/${sourceId}`);
-    const source = page.getByRole('region', { name: 'Participants for Welcome' });
+    await page.getByRole('button', { name: 'Edit Welcome', exact: true }).click();
+    const source = page.getByRole('group', { name: 'Item: Welcome' });
     await source.getByRole('button', { name: 'Move or copy Part' }).click();
     await page.getByLabel('Destination Program').selectOption(String(destinationId));
     await page.getByLabel('Destination Item, block, or Footer role').selectOption({ label: 'Main Program' });
@@ -24,10 +25,9 @@ test('moves a shared Participant between Sabbath Programs and keeps occupied des
     const transfer = page.getByRole('region', { name: 'Move or copy Dr. Alex Placeholder' });
     await expect(transfer.getByText(/Congregation Placeholder — Existing assignment stays/)).toBeVisible();
     await source.getByRole('button', { name: 'Move selected Part here' }).click();
-    await expect(page.getByRole('status')).toContainText('Part moved to Main Program');
+    await expect(page.getByRole('status').filter({ hasText: 'Part moved to Main Program' })).toBeVisible();
     await expect(source.locator('.part-fields')).toHaveCount(0);
     await page.goto(`${app.origin}/programs/${destinationId}`);
-    const target = page.getByRole('region', { name: 'Participants for Main Program' });
-    await expect(target.locator('.part-fields')).toHaveCount(3);
+    await expect(page.getByRole('list', { name: 'Parts for Main Program' }).getByRole('listitem')).toHaveCount(3);
   } finally { await page.close(); await app.close(); }
 });
