@@ -81,14 +81,14 @@ Unauthenticated requests return 401. Unconfigured identities return 403; inacces
 
 ## Compose a rundown
 
-Open a saved Draft, then choose **Add Section**. Leave its heading blank for an unheaded group.
+Open a saved Draft. The editor is one page: each Section, Item and Footer role is a row with its Parts beside it. Choose **Edit** on a row to change it in place, and **Preview** to see the reader's view. Choose **Add top-level Section**. Leave its heading blank for an unheaded group.
 Choose **Add Item** inside a Section. Enter an Item label, optional free-text Detail, and either time independently.
 Use **Move up** or **Move down** with a pointer, or focus a move button and press Enter or Space.
 Remove an Item with **Remove Item**. **Remove Section and its Items** removes the entire group from the local draft.
-Choose **Save rundown** to persist additions, edits, removals, and order together.
+Choose **Save** in the bar that stays on screen to persist the Header, rundown, Parts and Footer roles together in one request (`PUT /api/programs/:id/editor`, one transaction, one version check). Saved Participants open from **More** and save on their own.
 The preview follows the current entries. Wrapped lines and line breaks remain within the same Item.
 
-Header and content saves share a revision. Conflicts preserve rundown entries and offer **Reload saved rundown** and **Reapply my rundown entries**.
+Header and content saves share a revision. Conflicts preserve all entries and offer **Reload saved Program** and **Reapply my entries**.
 Reload replaces the current Header and rundown with saved values. Unsaved Header or rundown entries stay visible to reapply; review them before saving again.
 Content nodes have stable `id`, `parentId`, `kind`, `label`, `detail`, `startTime`, and `endTime` fields.
 Sections have `kind: "section"`, `parentId: null`, and empty Detail. Items require a label and their Section's ID as `parentId`.

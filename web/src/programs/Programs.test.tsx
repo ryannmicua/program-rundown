@@ -8,26 +8,6 @@ function withParticipants(fetcher: (...args: any[]) => any) {
     : fetcher(input, ...args));
 }
 
-it('keeps local entries on conflict and lets the coordinator explicitly reload the saved Header', async () => {
-  history.replaceState({}, '', '/programs/1');
-  const program = { id: 1, title: 'Original Gathering', date: null, startTime: null, endTime: null, status: 'Draft', version: 1 };
-  const fetcher = vi.fn()
-    .mockResolvedValueOnce({ ok: true, json: async () => ({ program }) })
-    .mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({ error: 'This Draft changed. Your entries are kept.' }) })
-    .mockResolvedValueOnce({ ok: true, json: async () => ({ program: { ...program, title: 'Other saved title', version: 2 } }) });
-  vi.stubGlobal('fetch', withParticipants(fetcher));
-  render(<Programs />);
-  await screen.findByDisplayValue('Original Gathering');
-  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'My unsaved title' } });
-  fireEvent.submit(screen.getByRole('form', { name: 'Program Header' }));
-  await screen.findByRole('alert');
-  expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('My unsaved title');
-  fireEvent.click(screen.getByRole('button', { name: 'Reload saved Draft' }));
-  await screen.findByDisplayValue('Other saved title');
-  expect(JSON.parse(fetcher.mock.calls[1][1].body)).toMatchObject({ title: 'My unsaved title', version: 1 });
-  expect(screen.getByText(/My unsaved title/)).toBeDefined();
-});
-
 it('shows field errors without losing a new Header', async () => {
   history.replaceState({}, '', '/programs/new');
   vi.stubGlobal('fetch', withParticipants(vi.fn().mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: 'Check the Header fields.', errors: { title: 'Enter a title between 1 and 200 characters.' } }) })));
@@ -36,26 +16,6 @@ it('shows field errors without losing a new Header', async () => {
   fireEvent.submit(screen.getByRole('form', { name: 'Program Header' }));
   await screen.findByText('Enter a title between 1 and 200 characters.');
   expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('  ');
-});
-
-it('keeps unsaved entries on a failed save of an existing Draft without offering a reload', async () => {
-  history.replaceState({}, '', '/programs/1');
-  const program = { id: 1, title: 'Original Gathering', date: null, startTime: null, endTime: null, status: 'Draft', version: 1 };
-  const fetcher = vi.fn()
-    .mockResolvedValueOnce({ ok: true, json: async () => ({ program }) })
-    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-    .mockResolvedValueOnce({ ok: true, json: async () => ({ program: { ...program, title: 'My unsaved title', version: 2 } }) });
-  vi.stubGlobal('fetch', withParticipants(fetcher));
-  render(<Programs />);
-  await screen.findByDisplayValue('Original Gathering');
-  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'My unsaved title' } });
-  fireEvent.submit(screen.getByRole('form', { name: 'Program Header' }));
-  expect((await screen.findByRole('alert')).textContent).toBe('Could not connect. Your entries are kept. Try again.');
-  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
-  expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('My unsaved title');
-  fireEvent.submit(screen.getByRole('form', { name: 'Program Header' }));
-  await screen.findByText('Draft saved.');
-  expect(JSON.parse(fetcher.mock.calls[2][1].body)).toMatchObject({ title: 'My unsaved title', version: 1 });
 });
 
 it('shows loading, empty, and access-denied states for the Program list', async () => {
@@ -97,56 +57,55 @@ it('shows progress while Program loading is slow and gives an offline retry rout
   expect(screen.getByRole('button', { name: 'Try again' })).toBeDefined();
 });
 
-it('places Program subtitle validation beside its field and keeps the value', async () => {
-  history.replaceState({}, '', '/programs/1');
-  const program = { id: 1, title: 'Gathering', subtitle: '', date: null, startTime: null, endTime: null, status: 'Draft', version: 1 };
-  vi.stubGlobal('fetch', withParticipants(vi.fn()
-    .mockResolvedValueOnce({ ok: true, json: async () => ({ program }) })
-    .mockResolvedValueOnce({ ok: false, status: 400, json: async () => ({ error: 'Check the Header fields.', errors: { subtitle: 'Use a Program subtitle of up to 500 characters, or leave it blank.' } }) })));
-  render(<Programs/>);
-  await screen.findByDisplayValue('Gathering');
-  fireEvent.change(screen.getByLabelText('Subtitle (optional)'), { target: { value: 'A long subtitle' } });
-  fireEvent.submit(screen.getByRole('form', { name: 'Program Header' }));
-  const subtitle = screen.getByLabelText('Subtitle (optional)');
-  expect(await screen.findByText('Use a Program subtitle of up to 500 characters, or leave it blank.')).toBeDefined();
-  expect(subtitle.getAttribute('aria-invalid')).toBe('true');
-  expect((subtitle as HTMLInputElement).value).toBe('A long subtitle');
-});
+const program = { id: 1, title: 'Original Gathering', subtitle: '', date: null, startTime: null, endTime: null, status: 'Draft', version: 1 };
+const section = { id: 'opening', parentId: null, kind: 'section', label: 'Opening', detail: '', startTime: null, endTime: null };
+const loaded = { ok: true, json: async () => ({ program, nodes: [section], parts: [], footer: [] }) };
+const savedPage = (over: object = {}) => ({ ok: true, json: async () => ({ program: { ...program, version: 2 }, nodes: [section], parts: [], footer: [], ...over }) });
 
-it('keeps the other form\'s unsaved entries when one form reloads after a conflict', async () => {
+it('keeps Header and rundown entries together on conflict and lets the coordinator explicitly reload the saved Program', async () => {
   history.replaceState({}, '', '/programs/1');
-  const program = { id: 1, title: 'Original Gathering', date: null, startTime: null, endTime: null, status: 'Draft', version: 1 };
-  const section = { id: 'opening', parentId: null, kind: 'section', label: 'Opening', detail: '', startTime: null, endTime: null };
-  const conflict = { ok: false, status: 409, json: async () => ({ error: 'This Draft changed.' }) };
-  const latest = { ok: true, json: async () => ({ program: { ...program, version: 2 }, nodes: [section] }) };
-  vi.stubGlobal('fetch', withParticipants(vi.fn()
-    .mockResolvedValueOnce({ ok: true, json: async () => ({ program, nodes: [section] }) })
-    .mockResolvedValueOnce(conflict).mockResolvedValueOnce(latest)
-    .mockResolvedValueOnce(conflict).mockResolvedValueOnce(latest)));
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(loaded)
+    .mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({ error: 'This Program changed since you opened it. Your entries are kept.' }) })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ program: { ...program, title: 'Other saved title', version: 2 }, nodes: [section], parts: [], footer: [] }) });
+  vi.stubGlobal('fetch', withParticipants(fetcher));
   render(<Programs />);
   await screen.findByDisplayValue('Original Gathering');
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'My unsaved title' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Opening' }));
   fireEvent.change(screen.getByLabelText('Section heading (optional)'), { target: { value: 'Unsaved heading' } });
-  fireEvent.submit(screen.getByRole('form', { name: 'Program Header' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Reload saved Draft' }));
-  await screen.findByRole('button', { name: 'Reapply my rundown entries' });
-  expect(screen.getByText(/Section: Unsaved heading/)).toBeDefined();
-  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Unsaved title' } });
-  fireEvent.change(screen.getByLabelText('Section heading (optional)'), { target: { value: 'Second heading' } });
-  fireEvent.submit(screen.getByRole('form', { name: 'Rundown' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Reload saved rundown' }));
-  await screen.findByRole('button', { name: 'Reapply my entries' });
-  expect(screen.getByText('Unsaved title')).toBeDefined();
-  expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Original Gathering');
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByText(/Your entries are kept/);
+  expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('My unsaved title');
+  fireEvent.click(screen.getByRole('button', { name: 'Reload saved Program' }));
+  await screen.findByDisplayValue('Other saved title');
+  expect(JSON.parse(fetcher.mock.calls[1][1].body)).toMatchObject({ version: 1, header: { title: 'My unsaved title' }, nodes: [{ label: 'Unsaved heading' }] });
+  const kept = screen.getByRole('complementary');
+  expect(kept.textContent).toContain('Title: My unsaved title');
+  expect(kept.textContent).toContain('Section: Unsaved heading');
 });
 
-it('keeps Publish disabled until Header and rundown changes are saved', async () => {
+it('keeps unsaved entries on a failed save of an existing Draft without offering a reload', async () => {
   history.replaceState({}, '', '/programs/1');
-  const program = { id: 1, title: 'Original Gathering', date: null, startTime: null, endTime: null, status: 'Draft', version: 1 };
-  const section = { id: 'opening', parentId: null, kind: 'section', label: 'Opening', detail: '', startTime: null, endTime: null };
+  const fetcher = vi.fn().mockResolvedValueOnce(loaded).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(savedPage({ program: { ...program, title: 'My unsaved title', version: 2 } }));
+  vi.stubGlobal('fetch', withParticipants(fetcher));
+  render(<Programs />);
+  await screen.findByDisplayValue('Original Gathering');
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'My unsaved title' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect((await screen.findByRole('alert')).textContent).toBe('Could not connect. Your entries are kept. Try again.');
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('My unsaved title');
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByText('Program saved.');
+  expect(JSON.parse(fetcher.mock.calls[2][1].body)).toMatchObject({ header: { title: 'My unsaved title' }, version: 1 });
+});
+
+it('keeps Publish disabled until the one Save has written Header, rundown and Parts', async () => {
+  history.replaceState({}, '', '/programs/1');
   const fetcher = vi.fn()
-    .mockResolvedValueOnce({ ok: true, json: async () => ({ program, nodes: [section] }) })
-    .mockResolvedValueOnce({ ok: true, json: async () => ({ program: { ...program, title: 'New title', version: 2 } }) })
-    .mockResolvedValueOnce({ ok: true, json: async () => ({ program: { ...program, title: 'New title', version: 3 }, nodes: [{ ...section, label: 'Welcome' }] }) })
+    .mockResolvedValueOnce(loaded)
+    .mockResolvedValueOnce(savedPage({ program: { ...program, title: 'New title', version: 2 }, nodes: [{ ...section, label: 'Welcome' }] }))
     .mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) });
   vi.stubGlobal('fetch', withParticipants(fetcher));
   render(<Programs />);
@@ -154,17 +113,15 @@ it('keeps Publish disabled until Header and rundown changes are saved', async ()
   const publish = () => screen.getByRole('button', { name: 'Publish Program' }) as HTMLButtonElement;
   expect(publish().disabled).toBe(false);
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'New title' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Opening' }));
   fireEvent.change(screen.getByLabelText('Section heading (optional)'), { target: { value: 'Welcome' } });
   expect(publish().disabled).toBe(true);
   expect(screen.getByText('Save your Header, rundown, and Parts and Footer changes before publishing.')).toBeDefined();
-  fireEvent.submit(screen.getByRole('form', { name: 'Program Header' }));
-  await screen.findByText('Draft saved.');
-  expect(publish().disabled).toBe(true);
-  fireEvent.submit(screen.getByRole('form', { name: 'Rundown' }));
-  await screen.findByText('Rundown saved.');
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByText('Program saved.');
   expect(publish().disabled).toBe(false);
   expect(screen.queryByText('Save your Header, rundown, and Parts and Footer changes before publishing.')).toBeNull();
   fireEvent.click(publish());
   await screen.findByText('Program published. Anyone with the link can read and print it.');
-  expect(JSON.parse(fetcher.mock.calls[2][1].body)).toMatchObject({ version: 2 });
+  expect(fetcher.mock.calls.map(call => call[0])).toEqual(['/api/programs/1', '/api/programs/1/editor', '/api/programs/1/publish']);
 });

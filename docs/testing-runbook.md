@@ -115,9 +115,9 @@ The explicit dev seed adds three Sections and four Items to `Community Gathering
 
 1. Create a Draft. Add a headed Section with a start time only, then add `*Introit` and `Prayer` Items.
 2. Give `*Introit` multiline Detail and an end time only. Add an unheaded Section with `Closing Remarks`.
-3. Focus **Move Prayer up** and press Enter. Click **Move unheaded Section up**, then **Save rundown**.
-4. Reload. Verify the unheaded Section comes first, and `Prayer` precedes `*Introit` within the headed Section.
-5. Verify literal `*Introit`, independent times, and three Items in the preview. Detail wrapping must not add Items.
+3. Focus **Move Prayer up** and press Enter. Click **Move unheaded Section up**, then **Save**.
+4. Reload. Verify the unheaded Section comes first, and `Prayer` precedes `*Introit` within the headed Section (rows rest closed; open a row with **Edit**).
+5. Switch to **Preview**. Verify literal `*Introit`, independent times, and three Items. Detail wrapping must not add Items.
 6. Inspect at 1280px, 768px, and 390px. Verify no horizontal overflow and usable move controls.
 7. Edit labels, Detail, and times. Remove an Item, save, and reload; remove a Section and its Items, save, and reload.
 8. Open the Draft in two tabs, save one, then save the other's rundown. Verify a conflict retains unsaved entries.
@@ -141,7 +141,7 @@ It also checks Header/content revision conflicts and anonymous and unauthorized 
 **Gotchas:**
 
 - Header and content share the Program revision. A stale save returns 409 without changing either Header or tree.
-- The editor stores order locally until **Save rundown**. Pointer and keyboard users share the same move buttons.
+- The editor stores order locally until **Save**. Pointer and keyboard users share the same move buttons.
 - U3 introduced root Sections with Items; U5 adds nested Sections and mini-programs (see `test/nesting.test.ts` and `e2e/nesting.spec.ts`).
 - Content IDs remain stable across edits and sibling moves. Array order defines sibling order, even when children are interleaved in the API array.
 - A seed marker prevents deleted demo content from returning. Seeding never opens feedback storage.
@@ -152,10 +152,10 @@ It also checks Header/content revision conflicts and anonymous and unauthorized 
 1. **Loading:** the Program list shows “Loading Programs”; a Draft detail shows “Loading Draft.”
 2. **Empty:** an account without Programs gets the new Draft prompt; a Draft without Sections gets an add-Section prompt.
 3. **Loaded:** saved Sections and Items appear in the editor and escaped, ordered preview.
-4. **Edited:** local changes are marked unsaved; Save rundown becomes available.
+4. **Edited:** local changes are marked unsaved; Save becomes available.
 5. **Saving:** the button announces saving and the editor controls are disabled.
 6. **Validation rejected:** required Item labels are enforced in the form; server validation errors preserve entries and allow correction.
-7. **Saved:** a successful write advances the revision and announces “Rundown saved.”
+7. **Saved:** a successful write advances the revision and announces “Program saved.”
 8. **Connection failure:** an alert keeps entries editable and allows retry.
 9. **Revision conflict:** an alert preserves entries and offers reload, then reapply against the latest revision.
 10. **Access denied:** a coordinator denial is surfaced with retry on the Program list; content APIs also reject anonymous requests and return 404 for another coordinator's Draft. A separate read-only Reader or Published state cannot occur in U3 because publication and Reader routes arrive in U4.

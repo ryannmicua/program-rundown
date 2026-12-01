@@ -11,7 +11,7 @@ test('composes nested Sections and mini-programs with a subtitle and reads the s
     await page.getByLabel('Subtitle (optional)').fill('A day of gratitude');
     await page.getByLabel('Date', { exact: true }).fill('2026-11-07');
     await page.getByRole('button', { name: 'Save Draft', exact: true }).click();
-    const editor = page.getByRole('region', { name: 'Rundown editor' });
+    const editor = page.getByRole('region', { name: 'Program editor' });
     await editor.getByRole('button', { name: 'Add top-level Section', exact: true }).click();
     let gathering = editor.getByRole('region', { name: 'Section 1: Unheaded' });
     await gathering.getByLabel('Section heading (optional)').fill('Community Gathering');
@@ -27,8 +27,9 @@ test('composes nested Sections and mini-programs with a subtitle and reads the s
     await dedication.getByRole('button', { name: 'Add Item', exact: true }).click();
     await dedication.getByLabel('Item label', { exact: true }).fill('Prayer');
     await dedication.getByLabel('Detail (optional)').fill('A placeholder detail.');
-    await editor.getByRole('button', { name: 'Save rundown', exact: true }).click();
-    await expect(editor.getByRole('status')).toHaveText('Rundown saved.');
+    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(editor.getByRole('status')).toHaveText('Program saved.');
+    await editor.getByRole('button', { name: 'Preview', exact: true }).click();
     const preview = editor.getByRole('region', { name: 'Rundown preview' });
     await expect(preview.getByRole('heading', { name: 'Community Gathering' })).toBeVisible();
     await expect(editor.locator('.program-renderer h1')).toHaveText('Community Gathering');

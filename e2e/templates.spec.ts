@@ -23,7 +23,7 @@ test('saves an owned template, previews its snapshot, and creates a Draft in an 
     await page.getByRole('button', { name: 'Create Draft' }).click();
     await expect(page.getByText('Draft created from template. Review the rundown and save your changes when ready.', { exact: true })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Template Draft Placeholder');
-    await expect(page.locator('.rundown-preview').getByText(/A song of welcome/)).toBeVisible();
+    await expect(page.getByText(/A song of welcome/)).toBeVisible();
     await expect(page.locator('.program-editor .eyebrow')).toContainText('Draft');
   } finally {
     await page.close();
